@@ -28,12 +28,22 @@ def atomic_write(path, text):
     """Write via a temp file in the same directory, then rename into place."""
     directory = os.path.dirname(path) or "."
     os.makedirs(directory, exist_ok=True)
+    try:
+        # A directory this program creates must be enterable by the grader's
+        # reader; a pre-existing /output is the grader's to mode, so a
+        # refused chmod there is not an error.
+        os.chmod(directory, 0o755)
+    except OSError:
+        pass
     fd, tmp_path = tempfile.mkstemp(dir=directory, prefix=".entry-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
+        # mkstemp creates the file mode 0600; the grader reads the output as
+        # a different user, so make it world-readable before the rename.
+        os.chmod(tmp_path, 0o644)
         os.replace(tmp_path, path)
     except BaseException:
         try:
